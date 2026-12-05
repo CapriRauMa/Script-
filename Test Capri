@@ -17,6 +17,7 @@ local LocalPlayer = Players.LocalPlayer
 
 local CONFIG_FILE = "Capri_Independent_Config.json"
 local LEGACY_CAPRI_FILE = "CapriHub_Combat_V4.json"
+local MUSIC_PLAYLIST_FILE = "Capri_Music_Playlist.json"
 
 -- Dọn dẹp GUI nổi, bridge, sound container, banner, music và Drawing cũ nếu chạy lại script
 pcall(function()
@@ -1022,8 +1023,143 @@ local function PlayCapriSound(soundId, volume, cooldown, captionKey, fallbackDur
 end
 
 -- ==========================================
--- DYNAMIC ISLAND MUSIC ENGINE (BẬT THÌ CHẠY, TẮT THÌ MẤT NHẠC & DYNAMIC ISLAND)
+-- DYNAMIC ISLAND MUSIC ENGINE (LƯU BỀN VỮNG, KHÔNG HỒI SINH BÀI ĐÃ XÓA)
 -- ==========================================
+local DefaultMusicPlaylist = {
+    {
+        Title = "Ainsi Bas La Vida",
+        SoundId = "rbxassetid://90089940136467",
+        Volume = 1,
+    },
+    {
+        Title = "Judas",
+        SoundId = "rbxassetid://118314578679702",
+        Volume = 1,
+    },
+    {
+        Title = "Dai Dai",
+        SoundId = "rbxassetid://116435762198106",
+        Volume = 1,
+    },
+    {
+        Title = "Maki X Naoya",
+        SoundId = "rbxassetid://1234621960641122",
+        Volume = 1,
+    },
+}
+
+local function canUseMusicFileIO()
+    return (typeof(isfile) == "function")
+        and (typeof(readfile) == "function")
+        and (typeof(writefile) == "function")
+end
+
+local function extractMusicNumericId(raw)
+    local s = tostring(raw or ""):match("^%s*(.-)%s*$")
+    if s == "" then return nil end
+    return s:match("(%d+)")
+end
+
+local function normalizeMusicSoundId(raw)
+    local digits = extractMusicNumericId(raw)
+    if digits and #digits >= 4 then
+        return "rbxassetid://" .. digits
+    end
+    local s = tostring(raw or ""):match("^%s*(.-)%s*$")
+    if s:match("^http[s]?://") then
+        return s
+    end
+    return nil
+end
+
+local function normalizeTrackKey(raw)
+    return string.lower(tostring(raw or ""):match("^%s*(.-)%s*$") or "")
+end
+
+local function cloneDefaultPlaylist()
+    local out = {}
+    for _, item in ipairs(DefaultMusicPlaylist) do
+        table.insert(out, {
+            Title = tostring(item.Title),
+            SoundId = tostring(item.SoundId),
+            Volume = tonumber(item.Volume) or 1,
+        })
+    end
+    return out
+end
+
+local function sanitizePlaylistEntries(rawList)
+    local cleaned = {}
+    if type(rawList) ~= "table" then
+        return cleaned
+    end
+    for _, item in ipairs(rawList) do
+        if type(item) == "table" then
+            local normId = normalizeMusicSoundId(item.SoundId or item.Id)
+            local title = tostring(item.Title or item.Name or ""):match("^%s*(.-)%s*$")
+            if normId and title ~= "" then
+                table.insert(cleaned, {
+                    Title = title,
+                    SoundId = normId,
+                    Volume = tonumber(item.Volume) or 1,
+                })
+            end
+        end
+    end
+    return cleaned
+end
+
+local CapriMusicStore = {
+    Initialized = false,
+    Tracks = {},
+}
+
+local function SaveCapriMusicPlaylist()
+    if not canUseMusicFileIO() then return false end
+    local payload = {
+        Initialized = true,
+        Tracks = CapriMusicStore.Tracks,
+    }
+    local ok, encoded = pcall(function()
+        return HttpService:JSONEncode(payload)
+    end)
+    if ok and encoded then
+        local wOk = pcall(function()
+            writefile(MUSIC_PLAYLIST_FILE, encoded)
+        end)
+        return wOk
+    end
+    return false
+end
+
+local function LoadCapriMusicPlaylist()
+    if canUseMusicFileIO() and isfile(MUSIC_PLAYLIST_FILE) then
+        local ok, decoded = pcall(function()
+            return HttpService:JSONDecode(readfile(MUSIC_PLAYLIST_FILE))
+        end)
+        if ok and type(decoded) == "table" and decoded.Initialized == true and type(decoded.Tracks) == "table" then
+            CapriMusicStore.Initialized = true
+            CapriMusicStore.Tracks = sanitizePlaylistEntries(decoded.Tracks)
+            return CapriMusicStore.Tracks
+        end
+    end
+
+    CapriMusicStore.Initialized = true
+    CapriMusicStore.Tracks = cloneDefaultPlaylist()
+    SaveCapriMusicPlaylist()
+    return CapriMusicStore.Tracks
+end
+
+local function getActivePlaylist()
+    if not CapriMusicStore.Initialized then
+        LoadCapriMusicPlaylist()
+    end
+    return CapriMusicStore.Tracks
+end
+
+-- Khởi tạo sẵn dữ liệu playlist khi script chạy để lần sau execute luôn giữ nguyên bài đã thêm/xóa
+LoadCapriMusicPlaylist()
+
 local CapriMusicSession = {
     active = false,
     sessionId = 0,
@@ -1058,49 +1194,8 @@ local function StartCapriMusic()
     local mySessionId = CapriMusicSession.sessionId
 
     local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
-
-    local Playlist = {
-        {
-            Title = "Ainsi Bas La Vida",
-            SoundId = "rbxassetid://90089940136467",
-            Volume = 1,
-        },
-        {
-            Title = "Judas",
-            SoundId = "rbxassetid://118314578679702",
-            Volume = 1,
-        },
-        {
-            Title = "Dai Dai",
-            SoundId = "rbxassetid://116435762198106",
-            Volume = 1,
-        },
-        {
-            Title = "Maki X Naoya",
-            SoundId = "rbxassetid://1234621960641122",
-            Volume = 1,
-        },
-    }
-
+    local Playlist = getActivePlaylist()
     local MAX_VOLUME_SCALE = 3.0
-
-    local function extractNumericId(raw)
-        local s = tostring(raw or ""):match("^%s*(.-)%s*$")
-        if s == "" then return nil end
-        return s:match("(%d+)")
-    end
-
-    local function normalizeSoundId(raw)
-        local digits = extractNumericId(raw)
-        if digits and #digits >= 4 then
-            return "rbxassetid://" .. digits
-        end
-        local s = tostring(raw or ""):match("^%s*(.-)%s*$")
-        if s:match("^http[s]?://") then
-            return s
-        end
-        return nil
-    end
 
     local MusicSound = Instance.new("Sound")
     MusicSound.Name = "DynamicIslandMusicSound"
@@ -1505,7 +1600,7 @@ local function StartCapriMusic()
         end
         MusicSound.Volume = effVol
 
-        local digits = extractNumericId(item.SoundId)
+        local digits = extractMusicNumericId(item.SoundId)
         local candidates = {}
         if digits then
             table.insert(candidates, "rbxassetid://" .. digits)
@@ -1598,6 +1693,7 @@ local function StartCapriMusic()
         if idx < 1 or idx > #Playlist then return end
         local wasPlayingCurrent = (idx == currentIndex)
         table.remove(Playlist, idx)
+        SaveCapriMusicPlaylist()
 
         if #Playlist == 0 then
             currentIndex = 1
@@ -1685,7 +1781,7 @@ local function StartCapriMusic()
 
     local function addCustomTrack(rawTitle, rawId)
         if not isSessionValid() then return false end
-        local formattedId = normalizeSoundId(rawId)
+        local formattedId = normalizeMusicSoundId(rawId)
         if not formattedId then
             IdInput.Text = ""
             IdInput.PlaceholderText = "ID không hợp lệ!"
@@ -1697,11 +1793,25 @@ local function StartCapriMusic()
             cleanTitle = "Bài #" .. tostring(#Playlist + 1)
         end
 
+        local targetTitleKey = normalizeTrackKey(cleanTitle)
+        for existingIdx, existingItem in ipairs(Playlist) do
+            if existingItem.SoundId == formattedId or (targetTitleKey ~= "" and normalizeTrackKey(existingItem.Title) == targetTitleKey) then
+                NameInput.Text = ""
+                IdInput.Text = ""
+                IdInput.PlaceholderText = "Sound ID..."
+                currentIndex = existingIdx
+                rebuildPlaylistUI()
+                loadAndPlay(currentIndex, true)
+                return true
+            end
+        end
+
         table.insert(Playlist, {
             Title = cleanTitle,
             SoundId = formattedId,
             Volume = 1,
         })
+        SaveCapriMusicPlaylist()
 
         NameInput.Text = ""
         IdInput.Text = ""
@@ -2155,7 +2265,7 @@ UserInputService.InputEnded:Connect(function(input)
     end
 end)
 UserInputService.InputChanged:Connect(function(input)
-    if not _G.LockButtons and draggingZone and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType.Touch) then
+    if not _G.LockButtons and draggingZone and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
         ZoneDragButton.Position = UDim2.new(0, input.Position.X, 0, input.Position.Y)
     end
 end)
@@ -3618,6 +3728,7 @@ local saveUtilityBtn = Tabs.Utility:Button({
     Title = tr("SaveSettingsBtn"),
     Callback = function()
         SaveCapriConfig()
+        SaveCapriMusicPlaylist()
         notifyCapri("Capri Hub", tr("SavedSettingsDesc"), 2)
     end,
 })
@@ -4432,6 +4543,7 @@ do
         Title = tr("SaveConfigBtn"),
         Callback = function()
             SaveCapriConfig()
+            SaveCapriMusicPlaylist()
             notifyCapri("Capri Hub", tr("ConfigSavedDesc"), 2)
         end,
     })
@@ -4441,6 +4553,7 @@ do
         Title = tr("ReloadConfigBtn"),
         Callback = function()
             LoadCapriConfig()
+            LoadCapriMusicPlaylist()
             if _G.CapriMusicEnabled == true then
                 StartCapriMusic()
             else
