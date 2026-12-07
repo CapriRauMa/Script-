@@ -10,16 +10,15 @@ local ContentProvider = game:GetService("ContentProvider")
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
-local SoundService = game:GetService("SoundService")
 
 local Camera = Workspace.CurrentCamera
 local LocalPlayer = Players.LocalPlayer
 
 local CONFIG_FILE = "Capri_Independent_Config.json"
 local LEGACY_CAPRI_FILE = "CapriHub_Combat_V4.json"
-local MUSIC_PLAYLIST_FILE = "Capri_Music_Playlist.json"
+local MACRO_FILE = "Capri_Macro_Data.json"
 
--- Dọn dẹp GUI nổi, bridge, sound container, banner, music và Drawing cũ nếu chạy lại script
+-- Dọn dẹp GUI nổi, bridge, sound container, banner và Drawing cũ nếu chạy lại script
 pcall(function()
     if CoreGui:FindFirstChild("CapriFloatingGui") then
         CoreGui.CapriFloatingGui:Destroy()
@@ -36,29 +35,17 @@ pcall(function()
 end)
 pcall(function()
     local pg = LocalPlayer:FindFirstChild("PlayerGui")
-    if pg then
-        if pg:FindFirstChild("CapriFloatingGui") then
-            pg.CapriFloatingGui:Destroy()
-        end
-        if pg:FindFirstChild("CapriLockHotkeyGui") then
-            pg.CapriLockHotkeyGui:Destroy()
-        end
-        if pg:FindFirstChild("CapriSoundContainer") then
-            pg.CapriSoundContainer:Destroy()
-        end
-        if pg:FindFirstChild("CapriSoundCaptionGui") then
-            pg.CapriSoundCaptionGui:Destroy()
-        end
-        if pg:FindFirstChild("CapriDynamicIslandMusic") then
-            pg.CapriDynamicIslandMusic:Destroy()
-        end
+    if pg and pg:FindFirstChild("CapriFloatingGui") then
+        pg.CapriFloatingGui:Destroy()
     end
-end)
-pcall(function()
-    local oldMusicSound = SoundService:FindFirstChild("DynamicIslandMusicSound")
-    if oldMusicSound then
-        oldMusicSound:Stop()
-        oldMusicSound:Destroy()
+    if pg and pg:FindFirstChild("CapriLockHotkeyGui") then
+        pg.CapriLockHotkeyGui:Destroy()
+    end
+    if pg and pg:FindFirstChild("CapriSoundContainer") then
+        pg.CapriSoundContainer:Destroy()
+    end
+    if pg and pg:FindFirstChild("CapriSoundCaptionGui") then
+        pg.CapriSoundCaptionGui:Destroy()
     end
 end)
 
@@ -119,6 +106,7 @@ local CapriI18n = {
         TabTeleport = "Dịch chuyển",
         TabMisc = "Tiện ích",
         TabServer = "Máy chủ",
+        TabMacro = "Marco",
         TabUtility = "Nút",
         TabSettings = "Cài đặt",
 
@@ -139,8 +127,6 @@ local CapriI18n = {
         SoundVolumeDesc = "Kéo thả để điều chỉnh mức âm lượng Capri sound",
         HideTextTitle = "Ẩn text",
         HideTextDesc = "Ẩn toàn bộ chữ hiển thị trên màn hình",
-        MusicTitle = "Music",
-        MusicDesc = "Bật hoặc tắt trình phát nhạc Dynamic Island (tắt sẽ mất nhạc và Dynamic Island)",
         ProfileSection = "Hồ sơ người dùng",
         CurrentUserTitle = "Người dùng hiện tại",
         DisplayNameLabel = "Display Name: ",
@@ -209,6 +195,9 @@ local CapriI18n = {
         CamLockActive = "Dùng nút khóa nổi",
         ShowZone = "Hiện vùng Zone",
         AimActive = "Dùng nút Aim nổi",
+        MacroButtonActive = "Nút nổi chạy Macro",
+        MacroHotkeyTitle = "Phím tắt bật/tắt Macro (PC)",
+        MacroHotkeyDesc = "Tùy chọn phím trên bàn phím để chạy hoặc dừng Macro",
         SaveSettingsBtn = "Lưu cài đặt",
         SavedSettingsDesc = "Đã lưu cài đặt!",
 
@@ -331,6 +320,7 @@ local CapriI18n = {
         TabTeleport = "Teleport",
         TabMisc = "Misc",
         TabServer = "Server",
+        TabMacro = "Macro",
         TabUtility = "Buttons",
         TabSettings = "Settings",
 
@@ -351,8 +341,6 @@ local CapriI18n = {
         SoundVolumeDesc = "Drag to adjust Capri sound volume",
         HideTextTitle = "Hide text",
         HideTextDesc = "Hide all displayed text on screen",
-        MusicTitle = "Music",
-        MusicDesc = "Toggle Dynamic Island music player (turning off removes music and Dynamic Island)",
         ProfileSection = "User Profile",
         CurrentUserTitle = "Current User",
         DisplayNameLabel = "Display Name: ",
@@ -421,6 +409,9 @@ local CapriI18n = {
         CamLockActive = "Use floating lock button",
         ShowZone = "Show Zone area",
         AimActive = "Use floating Aim button",
+        MacroButtonActive = "Floating Macro button",
+        MacroHotkeyTitle = "Macro toggle keybind (PC)",
+        MacroHotkeyDesc = "Choose a keyboard key to run or stop Macro",
         SaveSettingsBtn = "Save settings",
         SavedSettingsDesc = "Settings saved!",
 
@@ -577,16 +568,16 @@ if not WindUI then
 end
 
 local CapriDefaults = {
-    -- Ngôn ngữ & Âm thanh & Ẩn text & Music
+    -- Ngôn ngữ & Âm thanh & Ẩn text
     CapriLanguage = "Vietnamese",
     CapriSoundEnabled = true,
     CapriSoundVolume = 100,
     CapriHideText = false,
-    CapriMusicEnabled = false,
 
     -- Giao diện & phím
     Theme = "Dark",
     ToggleKey = "G",
+    MacroHotkey = "V",
 
     -- Main: Fast Attack / Fruit M1 / Auto Skills
     FastAttackMode = "Mode 2",
@@ -649,11 +640,13 @@ local CapriDefaults = {
     CamLock_Active = false,
     ShowZone = false,
     Aim_Active = false,
+    MacroButton_Active = false,
     CamBtnPos = { 0.88, 0, 0.45, 0 },
     AimBtnPos = { 0.88, 0, 0.32, 0 },
     JumpBtnPos = { 0.88, 0, 0.58, 0 },
     V4BtnPos = { 0.88, 0, 0.71, 0 },
     DashBtnPos = { 0.78, 0, 0.58, 0 },
+    MacroBtnPos = { 0.78, 0, 0.22, 0 },
     ZoneBtnPos = { 0.5, 0, 0.5, 0 },
 
     -- ESP chi tiết kiểu RJR
@@ -728,7 +721,6 @@ end
 _G.CapriLanguage = normalizeLanguage(_G.CapriLanguage)
 _G.CapriSoundVolume = math.clamp(tonumber(_G.CapriSoundVolume) or 100, 0, 200)
 _G.CapriHideText = (_G.CapriHideText == true)
-_G.CapriMusicEnabled = (_G.CapriMusicEnabled == true)
 
 -- Chuẩn hóa giá trị cũ nếu từng lưu tiếng Trung trước đó
 do
@@ -1022,1025 +1014,6 @@ local function PlayCapriSound(soundId, volume, cooldown, captionKey, fallbackDur
     end)
 end
 
--- ==========================================
--- DYNAMIC ISLAND MUSIC ENGINE (LƯU BỀN VỮNG, KHÔNG HỒI SINH BÀI ĐÃ XÓA)
--- ==========================================
-local DefaultMusicPlaylist = {
-    {
-        Title = "Ainsi Bas La Vida",
-        SoundId = "rbxassetid://90089940136467",
-        Volume = 1,
-    },
-    {
-        Title = "Judas",
-        SoundId = "rbxassetid://118314578679702",
-        Volume = 1,
-    },
-    {
-        Title = "Dai Dai",
-        SoundId = "rbxassetid://116435762198106",
-        Volume = 1,
-    },
-    {
-        Title = "Maki X Naoya",
-        SoundId = "rbxassetid://1234621960641122",
-        Volume = 1,
-    },
-}
-
-local function canUseMusicFileIO()
-    return (typeof(isfile) == "function")
-        and (typeof(readfile) == "function")
-        and (typeof(writefile) == "function")
-end
-
-local function extractMusicNumericId(raw)
-    local s = tostring(raw or ""):match("^%s*(.-)%s*$")
-    if s == "" then return nil end
-    return s:match("(%d+)")
-end
-
-local function normalizeMusicSoundId(raw)
-    local digits = extractMusicNumericId(raw)
-    if digits and #digits >= 4 then
-        return "rbxassetid://" .. digits
-    end
-    local s = tostring(raw or ""):match("^%s*(.-)%s*$")
-    if s:match("^http[s]?://") then
-        return s
-    end
-    return nil
-end
-
-local function normalizeTrackKey(raw)
-    return string.lower(tostring(raw or ""):match("^%s*(.-)%s*$") or "")
-end
-
-local function cloneDefaultPlaylist()
-    local out = {}
-    for _, item in ipairs(DefaultMusicPlaylist) do
-        table.insert(out, {
-            Title = tostring(item.Title),
-            SoundId = tostring(item.SoundId),
-            Volume = tonumber(item.Volume) or 1,
-        })
-    end
-    return out
-end
-
-local function sanitizePlaylistEntries(rawList)
-    local cleaned = {}
-    if type(rawList) ~= "table" then
-        return cleaned
-    end
-    for _, item in ipairs(rawList) do
-        if type(item) == "table" then
-            local normId = normalizeMusicSoundId(item.SoundId or item.Id)
-            local title = tostring(item.Title or item.Name or ""):match("^%s*(.-)%s*$")
-            if normId and title ~= "" then
-                table.insert(cleaned, {
-                    Title = title,
-                    SoundId = normId,
-                    Volume = tonumber(item.Volume) or 1,
-                })
-            end
-        end
-    end
-    return cleaned
-end
-
-local CapriMusicStore = {
-    Initialized = false,
-    Tracks = {},
-}
-
-local function SaveCapriMusicPlaylist()
-    if not canUseMusicFileIO() then return false end
-    local payload = {
-        Initialized = true,
-        Tracks = CapriMusicStore.Tracks,
-    }
-    local ok, encoded = pcall(function()
-        return HttpService:JSONEncode(payload)
-    end)
-    if ok and encoded then
-        local wOk = pcall(function()
-            writefile(MUSIC_PLAYLIST_FILE, encoded)
-        end)
-        return wOk
-    end
-    return false
-end
-
-local function LoadCapriMusicPlaylist()
-    if canUseMusicFileIO() and isfile(MUSIC_PLAYLIST_FILE) then
-        local ok, decoded = pcall(function()
-            return HttpService:JSONDecode(readfile(MUSIC_PLAYLIST_FILE))
-        end)
-        if ok and type(decoded) == "table" and decoded.Initialized == true and type(decoded.Tracks) == "table" then
-            CapriMusicStore.Initialized = true
-            CapriMusicStore.Tracks = sanitizePlaylistEntries(decoded.Tracks)
-            return CapriMusicStore.Tracks
-        end
-    end
-
-    CapriMusicStore.Initialized = true
-    CapriMusicStore.Tracks = cloneDefaultPlaylist()
-    SaveCapriMusicPlaylist()
-    return CapriMusicStore.Tracks
-end
-
-local function getActivePlaylist()
-    if not CapriMusicStore.Initialized then
-        LoadCapriMusicPlaylist()
-    end
-    return CapriMusicStore.Tracks
-end
-
--- Khởi tạo sẵn dữ liệu playlist khi script chạy để lần sau execute luôn giữ nguyên bài đã thêm/xóa
-LoadCapriMusicPlaylist()
-
-local CapriMusicSession = {
-    active = false,
-    sessionId = 0,
-    cleanupFn = nil,
-}
-
-local function StopCapriMusic()
-    CapriMusicSession.active = false
-    CapriMusicSession.sessionId += 1
-    if type(CapriMusicSession.cleanupFn) == "function" then
-        pcall(CapriMusicSession.cleanupFn)
-        CapriMusicSession.cleanupFn = nil
-    end
-    pcall(function()
-        local pg = LocalPlayer:FindFirstChild("PlayerGui")
-        local g = pg and pg:FindFirstChild("CapriDynamicIslandMusic")
-        if g then g:Destroy() end
-    end)
-    pcall(function()
-        local s = SoundService:FindFirstChild("DynamicIslandMusicSound")
-        if s then
-            s:Stop()
-            s:Destroy()
-        end
-    end)
-end
-
-local function StartCapriMusic()
-    StopCapriMusic()
-    CapriMusicSession.active = true
-    CapriMusicSession.sessionId += 1
-    local mySessionId = CapriMusicSession.sessionId
-
-    local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
-    local Playlist = getActivePlaylist()
-    local MAX_VOLUME_SCALE = 3.0
-
-    local MusicSound = Instance.new("Sound")
-    MusicSound.Name = "DynamicIslandMusicSound"
-    MusicSound.Volume = 1
-    MusicSound.Looped = false
-    MusicSound.SoundGroup = nil
-    MusicSound.Parent = SoundService
-
-    local currentIndex = 1
-    local isExpanded = false
-    local isLooping = false
-    local isDraggingSeek = false
-    local isDraggingVol = false
-    local masterVolume = 1.0
-    local savedVolumeBeforeMute = 1.0
-    local playRequestToken = 0
-    local playbackStatusText = "Sẵn sàng"
-
-    local function formatTime(sec)
-        sec = math.max(0, math.floor(tonumber(sec) or 0))
-        local m = math.floor(sec / 60)
-        local s = sec % 60
-        return string.format("%d:%02d", m, s)
-    end
-
-    local function getEffectiveVolume(item)
-        local trackVol = tonumber(item and item.Volume) or 1
-        return math.max(0, trackVol * masterVolume)
-    end
-
-    local function applyCurrentVolume()
-        local item = Playlist[currentIndex]
-        MusicSound.Volume = getEffectiveVolume(item)
-    end
-
-    local oldGui = PlayerGui:FindFirstChild("CapriDynamicIslandMusic")
-    if oldGui then
-        oldGui:Destroy()
-    end
-
-    local ScreenGui = Instance.new("ScreenGui")
-    ScreenGui.Name = "CapriDynamicIslandMusic"
-    ScreenGui.ResetOnSpawn = false
-    ScreenGui.IgnoreGuiInset = true
-    ScreenGui.DisplayOrder = 100
-    ScreenGui.Parent = PlayerGui
-
-    local COMPACT_SIZE = UDim2.fromOffset(176, 30)
-    local EXPANDED_SIZE = UDim2.fromOffset(368, 290)
-    local TOP_POS = UDim2.new(0.5, 0, 0, 12)
-
-    local Island = Instance.new("Frame")
-    Island.Name = "DynamicIsland"
-    Island.AnchorPoint = Vector2.new(0.5, 0)
-    Island.Position = TOP_POS
-    Island.Size = COMPACT_SIZE
-    Island.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
-    Island.BorderSizePixel = 0
-    Island.ClipsDescendants = true
-    Island.Parent = ScreenGui
-
-    local IslandCorner = Instance.new("UICorner")
-    IslandCorner.CornerRadius = UDim.new(0, 15)
-    IslandCorner.Parent = Island
-
-    local HitTrigger = Instance.new("TextButton")
-    HitTrigger.Name = "HitTrigger"
-    HitTrigger.Size = UDim2.fromScale(1, 1)
-    HitTrigger.BackgroundTransparency = 1
-    HitTrigger.Text = ""
-    HitTrigger.AutoButtonColor = false
-    HitTrigger.ZIndex = 3
-    HitTrigger.Parent = Island
-
-    local CompactBar = Instance.new("Frame")
-    CompactBar.Name = "CompactBar"
-    CompactBar.Size = UDim2.new(1, 0, 0, 30)
-    CompactBar.Position = UDim2.fromOffset(0, 0)
-    CompactBar.BackgroundTransparency = 1
-    CompactBar.ZIndex = 4
-    CompactBar.Parent = Island
-
-    local WaveBox = Instance.new("Frame")
-    WaveBox.Size = UDim2.fromOffset(16, 14)
-    WaveBox.Position = UDim2.new(0, 10, 0.5, 0)
-    WaveBox.AnchorPoint = Vector2.new(0, 0.5)
-    WaveBox.BackgroundTransparency = 1
-    WaveBox.Parent = CompactBar
-
-    local waveBars = {}
-    for i = 1, 3 do
-        local bar = Instance.new("Frame")
-        bar.Size = UDim2.fromOffset(2, 5)
-        bar.Position = UDim2.new(0, (i - 1) * 5, 0.5, 0)
-        bar.AnchorPoint = Vector2.new(0, 0.5)
-        bar.BackgroundColor3 = Color3.fromRGB(0, 255, 128)
-        bar.BorderSizePixel = 0
-        bar.Parent = WaveBox
-        Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
-        table.insert(waveBars, bar)
-    end
-
-    local CompactTitle = Instance.new("TextLabel")
-    CompactTitle.Name = "CompactTitle"
-    CompactTitle.Size = UDim2.new(1, -34, 1, 0)
-    CompactTitle.Position = UDim2.fromOffset(28, 0)
-    CompactTitle.BackgroundTransparency = 1
-    CompactTitle.Text = "Music"
-    CompactTitle.TextColor3 = Color3.fromRGB(240, 242, 248)
-    CompactTitle.Font = Enum.Font.GothamSemibold
-    CompactTitle.TextSize = 11
-    CompactTitle.TextXAlignment = Enum.TextXAlignment.Left
-    CompactTitle.TextTruncate = Enum.TextTruncate.AtEnd
-    CompactTitle.Parent = CompactBar
-
-    local ExpandedMenu = Instance.new("Frame")
-    ExpandedMenu.Name = "ExpandedMenu"
-    ExpandedMenu.Size = UDim2.new(1, -24, 1, -40)
-    ExpandedMenu.Position = UDim2.fromOffset(12, 36)
-    ExpandedMenu.BackgroundTransparency = 1
-    ExpandedMenu.Visible = false
-    ExpandedMenu.ZIndex = 6
-    ExpandedMenu.Parent = Island
-
-    local TrackTitleLabel = Instance.new("TextLabel")
-    TrackTitleLabel.Size = UDim2.new(1, -34, 0, 18)
-    TrackTitleLabel.Position = UDim2.fromOffset(0, 0)
-    TrackTitleLabel.BackgroundTransparency = 1
-    TrackTitleLabel.Text = "Tên bài hát"
-    TrackTitleLabel.TextColor3 = Color3.new(1, 1, 1)
-    TrackTitleLabel.Font = Enum.Font.GothamBold
-    TrackTitleLabel.TextSize = 14
-    TrackTitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-    TrackTitleLabel.TextTruncate = Enum.TextTruncate.AtEnd
-    TrackTitleLabel.Parent = ExpandedMenu
-
-    local StatusLabel = Instance.new("TextLabel")
-    StatusLabel.Size = UDim2.new(1, -34, 0, 14)
-    StatusLabel.Position = UDim2.fromOffset(0, 18)
-    StatusLabel.BackgroundTransparency = 1
-    StatusLabel.Text = "Sẵn sàng"
-    StatusLabel.TextColor3 = Color3.fromRGB(155, 165, 185)
-    StatusLabel.Font = Enum.Font.Gotham
-    StatusLabel.TextSize = 11
-    StatusLabel.TextXAlignment = Enum.TextXAlignment.Left
-    StatusLabel.TextTruncate = Enum.TextTruncate.AtEnd
-    StatusLabel.Parent = ExpandedMenu
-
-    local CollapseBtn = Instance.new("TextButton")
-    CollapseBtn.Size = UDim2.fromOffset(26, 26)
-    CollapseBtn.Position = UDim2.new(1, -26, 0, 2)
-    CollapseBtn.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
-    CollapseBtn.BorderSizePixel = 0
-    CollapseBtn.Text = "×"
-    CollapseBtn.TextColor3 = Color3.new(1, 1, 1)
-    CollapseBtn.Font = Enum.Font.GothamBold
-    CollapseBtn.TextSize = 15
-    CollapseBtn.ZIndex = 8
-    CollapseBtn.Parent = ExpandedMenu
-    Instance.new("UICorner", CollapseBtn).CornerRadius = UDim.new(1, 0)
-
-    local AddRow = Instance.new("Frame")
-    AddRow.Name = "AddTrackRow"
-    AddRow.Size = UDim2.new(1, 0, 0, 28)
-    AddRow.Position = UDim2.fromOffset(0, 38)
-    AddRow.BackgroundTransparency = 1
-    AddRow.ZIndex = 7
-    AddRow.Parent = ExpandedMenu
-
-    local NameInput = Instance.new("TextBox")
-    NameInput.Name = "NameInput"
-    NameInput.Size = UDim2.new(0.32, -4, 1, 0)
-    NameInput.Position = UDim2.fromOffset(0, 0)
-    NameInput.BackgroundColor3 = Color3.fromRGB(22, 22, 30)
-    NameInput.BorderSizePixel = 0
-    NameInput.PlaceholderText = "Tên bài..."
-    NameInput.PlaceholderColor3 = Color3.fromRGB(120, 125, 140)
-    NameInput.Text = ""
-    NameInput.TextColor3 = Color3.new(1, 1, 1)
-    NameInput.Font = Enum.Font.Gotham
-    NameInput.TextSize = 11
-    NameInput.ClearTextOnFocus = false
-    NameInput.ZIndex = 8
-    NameInput.Parent = AddRow
-    Instance.new("UICorner", NameInput).CornerRadius = UDim.new(0, 7)
-
-    local IdInput = Instance.new("TextBox")
-    IdInput.Name = "IdInput"
-    IdInput.Size = UDim2.new(0.48, -4, 1, 0)
-    IdInput.Position = UDim2.new(0.32, 2, 0, 0)
-    IdInput.BackgroundColor3 = Color3.fromRGB(22, 22, 30)
-    IdInput.BorderSizePixel = 0
-    IdInput.PlaceholderText = "Sound ID..."
-    IdInput.PlaceholderColor3 = Color3.fromRGB(120, 125, 140)
-    IdInput.Text = ""
-    IdInput.TextColor3 = Color3.new(1, 1, 1)
-    IdInput.Font = Enum.Font.Gotham
-    IdInput.TextSize = 11
-    IdInput.ClearTextOnFocus = false
-    IdInput.ZIndex = 8
-    IdInput.Parent = AddRow
-    Instance.new("UICorner", IdInput).CornerRadius = UDim.new(0, 7)
-
-    local AddBtn = Instance.new("TextButton")
-    AddBtn.Name = "AddBtn"
-    AddBtn.Size = UDim2.new(0.2, -2, 1, 0)
-    AddBtn.Position = UDim2.new(0.8, 2, 0, 0)
-    AddBtn.BackgroundColor3 = Color3.fromRGB(0, 255, 128)
-    AddBtn.BorderSizePixel = 0
-    AddBtn.Text = "+ Thêm"
-    AddBtn.TextColor3 = Color3.fromRGB(10, 12, 14)
-    AddBtn.Font = Enum.Font.GothamBold
-    AddBtn.TextSize = 11
-    AddBtn.ZIndex = 8
-    AddBtn.Parent = AddRow
-    Instance.new("UICorner", AddBtn).CornerRadius = UDim.new(0, 7)
-
-    local SeekBg = Instance.new("TextButton")
-    SeekBg.Name = "SeekBg"
-    SeekBg.Size = UDim2.new(1, 0, 0, 5)
-    SeekBg.Position = UDim2.fromOffset(0, 74)
-    SeekBg.BackgroundColor3 = Color3.fromRGB(36, 36, 46)
-    SeekBg.BorderSizePixel = 0
-    SeekBg.Text = ""
-    SeekBg.AutoButtonColor = false
-    SeekBg.ZIndex = 7
-    SeekBg.Parent = ExpandedMenu
-    Instance.new("UICorner", SeekBg).CornerRadius = UDim.new(1, 0)
-
-    local SeekFill = Instance.new("Frame")
-    SeekFill.Size = UDim2.fromScale(0, 1)
-    SeekFill.BackgroundColor3 = Color3.fromRGB(0, 255, 128)
-    SeekFill.BorderSizePixel = 0
-    SeekFill.Parent = SeekBg
-    Instance.new("UICorner", SeekFill).CornerRadius = UDim.new(1, 0)
-
-    local TimeLeftLabel = Instance.new("TextLabel")
-    TimeLeftLabel.Size = UDim2.fromOffset(50, 13)
-    TimeLeftLabel.Position = UDim2.fromOffset(0, 81)
-    TimeLeftLabel.BackgroundTransparency = 1
-    TimeLeftLabel.Text = "0:00"
-    TimeLeftLabel.TextColor3 = Color3.fromRGB(145, 150, 165)
-    TimeLeftLabel.Font = Enum.Font.GothamMedium
-    TimeLeftLabel.TextSize = 10
-    TimeLeftLabel.TextXAlignment = Enum.TextXAlignment.Left
-    TimeLeftLabel.Parent = ExpandedMenu
-
-    local TimeRightLabel = Instance.new("TextLabel")
-    TimeRightLabel.Size = UDim2.fromOffset(50, 13)
-    TimeRightLabel.Position = UDim2.new(1, -50, 0, 81)
-    TimeRightLabel.BackgroundTransparency = 1
-    TimeRightLabel.Text = "0:00"
-    TimeRightLabel.TextColor3 = Color3.fromRGB(145, 150, 165)
-    TimeRightLabel.Font = Enum.Font.GothamMedium
-    TimeRightLabel.TextSize = 10
-    TimeRightLabel.TextXAlignment = Enum.TextXAlignment.Right
-    TimeRightLabel.Parent = ExpandedMenu
-
-    local ControlsRow = Instance.new("Frame")
-    ControlsRow.Size = UDim2.new(1, 0, 0, 32)
-    ControlsRow.Position = UDim2.fromOffset(0, 96)
-    ControlsRow.BackgroundTransparency = 1
-    ControlsRow.ZIndex = 7
-    ControlsRow.Parent = ExpandedMenu
-
-    local function makeCtrlBtn(name, text, xPos, w, bgCol)
-        local b = Instance.new("TextButton")
-        b.Name = name
-        b.Size = UDim2.fromOffset(w, 30)
-        b.Position = UDim2.fromOffset(xPos, 1)
-        b.BackgroundColor3 = bgCol or Color3.fromRGB(26, 26, 34)
-        b.BorderSizePixel = 0
-        b.Text = text
-        b.TextColor3 = Color3.new(1, 1, 1)
-        b.Font = Enum.Font.GothamBold
-        b.TextSize = 13
-        b.ZIndex = 8
-        b.Parent = ControlsRow
-        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 9)
-        return b
-    end
-
-    local LoopBtn = makeCtrlBtn("LoopBtn", "↻", 0, 38, Color3.fromRGB(26, 26, 34))
-    local PrevBtn = makeCtrlBtn("PrevBtn", "⏮", 46, 52, Color3.fromRGB(26, 26, 34))
-    local PlayPauseBtn = makeCtrlBtn("PlayPauseBtn", "▶", 106, 128, Color3.fromRGB(0, 255, 128))
-    PlayPauseBtn.TextColor3 = Color3.fromRGB(10, 12, 14)
-    local NextBtn = makeCtrlBtn("NextBtn", "⏭", 242, 52, Color3.fromRGB(26, 26, 34))
-    local VolBoostBtn = makeCtrlBtn("VolBoostBtn", "Vol+", 302, 42, Color3.fromRGB(26, 40, 54))
-    VolBoostBtn.TextColor3 = Color3.fromRGB(0, 200, 255)
-
-    local VolRow = Instance.new("Frame")
-    VolRow.Size = UDim2.new(1, 0, 0, 22)
-    VolRow.Position = UDim2.fromOffset(0, 132)
-    VolRow.BackgroundTransparency = 1
-    VolRow.ZIndex = 7
-    VolRow.Parent = ExpandedMenu
-
-    local MuteBtn = Instance.new("TextButton")
-    MuteBtn.Name = "MuteBtn"
-    MuteBtn.Size = UDim2.fromOffset(28, 20)
-    MuteBtn.Position = UDim2.fromOffset(0, 1)
-    MuteBtn.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
-    MuteBtn.BorderSizePixel = 0
-    MuteBtn.Text = "🔊"
-    MuteBtn.TextColor3 = Color3.new(1, 1, 1)
-    MuteBtn.Font = Enum.Font.GothamBold
-    MuteBtn.TextSize = 11
-    MuteBtn.ZIndex = 8
-    MuteBtn.Parent = VolRow
-    Instance.new("UICorner", MuteBtn).CornerRadius = UDim.new(0, 6)
-
-    local VolSliderBg = Instance.new("TextButton")
-    VolSliderBg.Name = "VolSliderBg"
-    VolSliderBg.Size = UDim2.new(1, -80, 0, 7)
-    VolSliderBg.Position = UDim2.fromOffset(34, 8)
-    VolSliderBg.BackgroundColor3 = Color3.fromRGB(36, 36, 46)
-    VolSliderBg.BorderSizePixel = 0
-    VolSliderBg.Text = ""
-    VolSliderBg.AutoButtonColor = false
-    VolSliderBg.ZIndex = 8
-    VolSliderBg.Parent = VolRow
-    Instance.new("UICorner", VolSliderBg).CornerRadius = UDim.new(1, 0)
-
-    local VolFill = Instance.new("Frame")
-    VolFill.Size = UDim2.fromScale(1 / MAX_VOLUME_SCALE, 1)
-    VolFill.BackgroundColor3 = Color3.fromRGB(0, 200, 255)
-    VolFill.BorderSizePixel = 0
-    VolFill.Parent = VolSliderBg
-    Instance.new("UICorner", VolFill).CornerRadius = UDim.new(1, 0)
-
-    local VolPercentLabel = Instance.new("TextLabel")
-    VolPercentLabel.Size = UDim2.fromOffset(40, 20)
-    VolPercentLabel.Position = UDim2.new(1, -40, 0, 1)
-    VolPercentLabel.BackgroundTransparency = 1
-    VolPercentLabel.Text = "100%"
-    VolPercentLabel.TextColor3 = Color3.fromRGB(0, 200, 255)
-    VolPercentLabel.Font = Enum.Font.GothamBold
-    VolPercentLabel.TextSize = 10
-    VolPercentLabel.TextXAlignment = Enum.TextXAlignment.Right
-    VolPercentLabel.Parent = VolRow
-
-    local ListFrame = Instance.new("ScrollingFrame")
-    ListFrame.Name = "PlaylistFrame"
-    ListFrame.Size = UDim2.new(1, 0, 0, 86)
-    ListFrame.Position = UDim2.fromOffset(0, 160)
-    ListFrame.BackgroundColor3 = Color3.fromRGB(17, 17, 23)
-    ListFrame.BorderSizePixel = 0
-    ListFrame.ScrollBarThickness = 3
-    ListFrame.ZIndex = 7
-    ListFrame.Parent = ExpandedMenu
-    Instance.new("UICorner", ListFrame).CornerRadius = UDim.new(0, 9)
-
-    local ListLayout = Instance.new("UIListLayout")
-    ListLayout.Padding = UDim.new(0, 3)
-    ListLayout.Parent = ListFrame
-
-    local function isSessionValid()
-        return CapriMusicSession.active
-            and CapriMusicSession.sessionId == mySessionId
-            and ScreenGui.Parent ~= nil
-            and MusicSound.Parent ~= nil
-    end
-
-    local function updateUIState()
-        if not isSessionValid() then return end
-        local track = Playlist[currentIndex]
-        if track then
-            TrackTitleLabel.Text = track.Title
-            CompactTitle.Text = track.Title
-        else
-            TrackTitleLabel.Text = "Chưa có bài"
-            CompactTitle.Text = "Music"
-        end
-
-        StatusLabel.Text = playbackStatusText
-        PlayPauseBtn.Text = MusicSound.IsPlaying and "⏸" or "▶"
-        LoopBtn.BackgroundColor3 = isLooping and Color3.fromRGB(0, 200, 255) or Color3.fromRGB(26, 26, 34)
-
-        local ratio = math.clamp(masterVolume / MAX_VOLUME_SCALE, 0, 1)
-        VolFill.Size = UDim2.fromScale(ratio, 1)
-        local pct = math.floor(masterVolume * 100 + 0.5)
-        VolPercentLabel.Text = tostring(pct) .. "%"
-        MuteBtn.Text = masterVolume <= 0.01 and "🔇" or (masterVolume < 0.75 and "🔉" or "🔊")
-    end
-
-    local function setMasterVolume(val)
-        if not isSessionValid() then return end
-        masterVolume = math.clamp(tonumber(val) or 0, 0, MAX_VOLUME_SCALE)
-        if masterVolume > 0.01 then
-            savedVolumeBeforeMute = masterVolume
-        end
-        applyCurrentVolume()
-        updateUIState()
-    end
-
-    local function tryPlaySoundWithFallback(item, token)
-        if not isSessionValid() then return end
-        local effVol = getEffectiveVolume(item)
-        if effVol <= 0.01 then
-            masterVolume = 1.0
-            effVol = getEffectiveVolume(item)
-        end
-        MusicSound.Volume = effVol
-
-        local digits = extractMusicNumericId(item.SoundId)
-        local candidates = {}
-        if digits then
-            table.insert(candidates, "rbxassetid://" .. digits)
-            table.insert(candidates, "http://www.roblox.com/asset/?id=" .. digits)
-        else
-            table.insert(candidates, tostring(item.SoundId))
-        end
-
-        playbackStatusText = "Đang tải..."
-        updateUIState()
-
-        for _, url in ipairs(candidates) do
-            if token ~= playRequestToken or not isSessionValid() then return end
-            pcall(function()
-                MusicSound:Stop()
-                MusicSound.TimePosition = 0
-                MusicSound.SoundId = url
-                MusicSound.Volume = getEffectiveVolume(item)
-            end)
-
-            pcall(function()
-                ContentProvider:PreloadAsync({ MusicSound })
-            end)
-
-            local waited = 0
-            while token == playRequestToken and isSessionValid() and not MusicSound.IsLoaded and waited < 2.5 do
-                task.wait(0.05)
-                waited += 0.05
-            end
-
-            if token ~= playRequestToken or not isSessionValid() then return end
-
-            pcall(function()
-                MusicSound:Play()
-            end)
-            task.wait(0.25)
-
-            if not isSessionValid() then return end
-            if MusicSound.IsPlaying then
-                playbackStatusText = "Đang phát • " .. url
-                updateUIState()
-                return
-            end
-        end
-
-        if isSessionValid() then
-            playbackStatusText = "ID không phát được (kiểm tra quyền asset / game)"
-            updateUIState()
-        end
-    end
-
-    local function loadAndPlay(index, autoPlay)
-        if not isSessionValid() then return end
-        playRequestToken += 1
-        local myToken = playRequestToken
-
-        if #Playlist == 0 then
-            pcall(function()
-                MusicSound:Stop()
-                MusicSound.SoundId = ""
-            end)
-            currentIndex = 1
-            playbackStatusText = "Danh sách trống"
-            updateUIState()
-            return
-        end
-
-        currentIndex = ((index - 1) % #Playlist) + 1
-        local item = Playlist[currentIndex]
-        pcall(function()
-            MusicSound:Stop()
-            MusicSound.TimePosition = 0
-            MusicSound.SoundId = tostring(item.SoundId)
-            applyCurrentVolume()
-        end)
-        playbackStatusText = autoPlay and "Đang tải..." or "Sẵn sàng"
-        updateUIState()
-
-        if autoPlay then
-            task.spawn(function()
-                tryPlaySoundWithFallback(item, myToken)
-            end)
-        end
-    end
-
-    local rebuildPlaylistUI
-
-    local function removeTrackAt(idx)
-        if not isSessionValid() then return end
-        if idx < 1 or idx > #Playlist then return end
-        local wasPlayingCurrent = (idx == currentIndex)
-        table.remove(Playlist, idx)
-        SaveCapriMusicPlaylist()
-
-        if #Playlist == 0 then
-            currentIndex = 1
-            playRequestToken += 1
-            pcall(function()
-                MusicSound:Stop()
-                MusicSound.SoundId = ""
-            end)
-            playbackStatusText = "Đã xóa hết nhạc"
-            rebuildPlaylistUI()
-            updateUIState()
-            return
-        end
-
-        if idx < currentIndex then
-            currentIndex -= 1
-        elseif wasPlayingCurrent then
-            currentIndex = ((idx - 1) % #Playlist) + 1
-            rebuildPlaylistUI()
-            loadAndPlay(currentIndex, MusicSound.IsPlaying)
-            return
-        end
-
-        rebuildPlaylistUI()
-        updateUIState()
-    end
-
-    rebuildPlaylistUI = function()
-        if not isSessionValid() then return end
-        for _, child in ipairs(ListFrame:GetChildren()) do
-            if child:IsA("Frame") then
-                child:Destroy()
-            end
-        end
-
-        for i, item in ipairs(Playlist) do
-            local row = Instance.new("Frame")
-            row.Size = UDim2.new(1, -6, 0, 26)
-            row.BackgroundColor3 = (i == currentIndex) and Color3.fromRGB(32, 42, 54) or Color3.fromRGB(24, 24, 32)
-            row.BorderSizePixel = 0
-            row.ZIndex = 8
-            row.Parent = ListFrame
-            Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
-
-            local selectBtn = Instance.new("TextButton")
-            selectBtn.Size = UDim2.new(1, -30, 1, 0)
-            selectBtn.Position = UDim2.fromOffset(0, 0)
-            selectBtn.BackgroundTransparency = 1
-            selectBtn.Text = "  " .. i .. ". " .. item.Title .. " (" .. item.SoundId .. ")"
-            selectBtn.TextColor3 = (i == currentIndex) and Color3.fromRGB(0, 255, 128) or Color3.fromRGB(220, 224, 236)
-            selectBtn.Font = Enum.Font.GothamMedium
-            selectBtn.TextSize = 11
-            selectBtn.TextXAlignment = Enum.TextXAlignment.Left
-            selectBtn.TextTruncate = Enum.TextTruncate.AtEnd
-            selectBtn.ZIndex = 9
-            selectBtn.Parent = row
-
-            selectBtn.MouseButton1Click:Connect(function()
-                loadAndPlay(i, true)
-                rebuildPlaylistUI()
-            end)
-
-            local delBtn = Instance.new("TextButton")
-            delBtn.Name = "DeleteBtn"
-            delBtn.Size = UDim2.fromOffset(22, 20)
-            delBtn.Position = UDim2.new(1, -25, 0.5, 0)
-            delBtn.AnchorPoint = Vector2.new(0, 0.5)
-            delBtn.BackgroundColor3 = Color3.fromRGB(58, 22, 26)
-            delBtn.BorderSizePixel = 0
-            delBtn.Text = "✕"
-            delBtn.TextColor3 = Color3.fromRGB(255, 110, 110)
-            delBtn.Font = Enum.Font.GothamBold
-            delBtn.TextSize = 11
-            delBtn.ZIndex = 9
-            delBtn.Parent = row
-            Instance.new("UICorner", delBtn).CornerRadius = UDim.new(0, 5)
-
-            delBtn.MouseButton1Click:Connect(function()
-                removeTrackAt(i)
-            end)
-        end
-
-        ListFrame.CanvasSize = UDim2.new(0, 0, 0, #Playlist * 29)
-    end
-
-    local function addCustomTrack(rawTitle, rawId)
-        if not isSessionValid() then return false end
-        local formattedId = normalizeMusicSoundId(rawId)
-        if not formattedId then
-            IdInput.Text = ""
-            IdInput.PlaceholderText = "ID không hợp lệ!"
-            return false
-        end
-
-        local cleanTitle = tostring(rawTitle or ""):match("^%s*(.-)%s*$")
-        if cleanTitle == "" then
-            cleanTitle = "Bài #" .. tostring(#Playlist + 1)
-        end
-
-        local targetTitleKey = normalizeTrackKey(cleanTitle)
-        for existingIdx, existingItem in ipairs(Playlist) do
-            if existingItem.SoundId == formattedId or (targetTitleKey ~= "" and normalizeTrackKey(existingItem.Title) == targetTitleKey) then
-                NameInput.Text = ""
-                IdInput.Text = ""
-                IdInput.PlaceholderText = "Sound ID..."
-                currentIndex = existingIdx
-                rebuildPlaylistUI()
-                loadAndPlay(currentIndex, true)
-                return true
-            end
-        end
-
-        table.insert(Playlist, {
-            Title = cleanTitle,
-            SoundId = formattedId,
-            Volume = 1,
-        })
-        SaveCapriMusicPlaylist()
-
-        NameInput.Text = ""
-        IdInput.Text = ""
-        IdInput.PlaceholderText = "Sound ID..."
-
-        currentIndex = #Playlist
-        rebuildPlaylistUI()
-        loadAndPlay(currentIndex, true)
-        return true
-    end
-
-    local function setExpanded(expand)
-        if not isSessionValid() or isExpanded == expand then return end
-        isExpanded = expand
-        HitTrigger.Visible = not isExpanded
-
-        local targetSize = isExpanded and EXPANDED_SIZE or COMPACT_SIZE
-        local targetRadius = isExpanded and 22 or 15
-        local expandInfo = TweenInfo.new(0.45, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-        local collapseInfo = TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
-
-        if isExpanded then
-            ExpandedMenu.Visible = true
-            rebuildPlaylistUI()
-            TweenService:Create(Island, expandInfo, { Size = targetSize }):Play()
-            TweenService:Create(IslandCorner, expandInfo, { CornerRadius = UDim.new(0, targetRadius) }):Play()
-        else
-            TweenService:Create(Island, collapseInfo, { Size = targetSize }):Play()
-            TweenService:Create(IslandCorner, collapseInfo, { CornerRadius = UDim.new(0, targetRadius) }):Play()
-            task.delay(0.2, function()
-                if isSessionValid() and not isExpanded then
-                    ExpandedMenu.Visible = false
-                end
-            end)
-        end
-        updateUIState()
-    end
-
-    local connections = {}
-
-    table.insert(connections, HitTrigger.MouseButton1Click:Connect(function()
-        setExpanded(true)
-    end))
-
-    table.insert(connections, CollapseBtn.MouseButton1Click:Connect(function()
-        setExpanded(false)
-    end))
-
-    table.insert(connections, AddBtn.MouseButton1Click:Connect(function()
-        addCustomTrack(NameInput.Text, IdInput.Text)
-    end))
-
-    table.insert(connections, IdInput.FocusLost:Connect(function(enterPressed)
-        if enterPressed then
-            addCustomTrack(NameInput.Text, IdInput.Text)
-        end
-    end))
-
-    table.insert(connections, PlayPauseBtn.MouseButton1Click:Connect(function()
-        if not isSessionValid() or #Playlist == 0 then return end
-        if not MusicSound.SoundId or MusicSound.SoundId == "" then
-            loadAndPlay(currentIndex, true)
-            return
-        end
-        if MusicSound.IsPlaying then
-            pcall(function() MusicSound:Pause() end)
-            playbackStatusText = "Tạm dừng"
-        else
-            if MusicSound.TimeLength <= 0 and not MusicSound.IsLoaded then
-                loadAndPlay(currentIndex, true)
-            else
-                pcall(function() MusicSound:Resume() end)
-                task.wait(0.15)
-                if not isSessionValid() then return end
-                if MusicSound.IsPlaying then
-                    playbackStatusText = "Đang phát"
-                else
-                    loadAndPlay(currentIndex, true)
-                end
-            end
-        end
-        updateUIState()
-    end))
-
-    table.insert(connections, NextBtn.MouseButton1Click:Connect(function()
-        loadAndPlay(currentIndex + 1, true)
-        rebuildPlaylistUI()
-    end))
-
-    table.insert(connections, PrevBtn.MouseButton1Click:Connect(function()
-        if not isSessionValid() then return end
-        if MusicSound.TimePosition > 4 then
-            MusicSound.TimePosition = 0
-        else
-            loadAndPlay(currentIndex - 1, true)
-            rebuildPlaylistUI()
-        end
-    end))
-
-    table.insert(connections, LoopBtn.MouseButton1Click:Connect(function()
-        if not isSessionValid() then return end
-        isLooping = not isLooping
-        MusicSound.Looped = isLooping
-        updateUIState()
-    end))
-
-    table.insert(connections, VolBoostBtn.MouseButton1Click:Connect(function()
-        local nextVol = (masterVolume + 0.25 <= MAX_VOLUME_SCALE + 0.001) and (masterVolume + 0.25) or 1.0
-        setMasterVolume(nextVol)
-    end))
-
-    table.insert(connections, MuteBtn.MouseButton1Click:Connect(function()
-        if masterVolume > 0.01 then
-            savedVolumeBeforeMute = masterVolume
-            setMasterVolume(0)
-        else
-            setMasterVolume(savedVolumeBeforeMute > 0.01 and savedVolumeBeforeMute or 1.0)
-        end
-    end))
-
-    local function updateVolumeFromX(inputX)
-        if not isSessionValid() then return end
-        local rel = math.clamp((inputX - VolSliderBg.AbsolutePosition.X) / math.max(VolSliderBg.AbsoluteSize.X, 1), 0, 1)
-        setMasterVolume(rel * MAX_VOLUME_SCALE)
-    end
-
-    table.insert(connections, VolSliderBg.InputBegan:Connect(function(inp)
-        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-            isDraggingVol = true
-            updateVolumeFromX(inp.Position.X)
-        end
-    end))
-
-    local function seekToX(inputX)
-        if not isSessionValid() then return end
-        if MusicSound.TimeLength > 0 then
-            local rel = math.clamp((inputX - SeekBg.AbsolutePosition.X) / math.max(SeekBg.AbsoluteSize.X, 1), 0, 1)
-            MusicSound.TimePosition = rel * MusicSound.TimeLength
-            SeekFill.Size = UDim2.fromScale(rel, 1)
-            TimeLeftLabel.Text = formatTime(MusicSound.TimePosition)
-        end
-    end
-
-    table.insert(connections, SeekBg.InputBegan:Connect(function(inp)
-        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-            isDraggingSeek = true
-            seekToX(inp.Position.X)
-        end
-    end))
-
-    table.insert(connections, UserInputService.InputChanged:Connect(function(inp)
-        if not isSessionValid() then return end
-        if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
-            if isDraggingSeek then
-                seekToX(inp.Position.X)
-            elseif isDraggingVol then
-                updateVolumeFromX(inp.Position.X)
-            end
-        end
-    end))
-
-    table.insert(connections, UserInputService.InputEnded:Connect(function(inp)
-        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-            isDraggingSeek = false
-            isDraggingVol = false
-        end
-    end))
-
-    table.insert(connections, MusicSound.Ended:Connect(function()
-        if isSessionValid() and not isLooping then
-            loadAndPlay(currentIndex + 1, true)
-            rebuildPlaylistUI()
-        end
-    end))
-
-    CapriMusicSession.cleanupFn = function()
-        playRequestToken += 1
-        isDraggingSeek = false
-        isDraggingVol = false
-        for _, conn in ipairs(connections) do
-            pcall(function() conn:Disconnect() end)
-        end
-        table.clear(connections)
-        pcall(function()
-            MusicSound:Stop()
-            MusicSound:Destroy()
-        end)
-        pcall(function()
-            ScreenGui:Destroy()
-        end)
-    end
-
-    task.spawn(function()
-        while isSessionValid() do
-            if MusicSound.TimeLength > 0 then
-                local pos = MusicSound.TimePosition
-                local len = MusicSound.TimeLength
-                if not isDraggingSeek then
-                    SeekFill.Size = UDim2.fromScale(math.clamp(pos / len, 0, 1), 1)
-                    TimeLeftLabel.Text = formatTime(pos)
-                end
-                TimeRightLabel.Text = formatTime(len)
-            else
-                if not isDraggingSeek then
-                    SeekFill.Size = UDim2.fromScale(0, 1)
-                    TimeLeftLabel.Text = "0:00"
-                end
-                TimeRightLabel.Text = "0:00"
-            end
-
-            local t = os.clock()
-            for idx, bar in ipairs(waveBars) do
-                if MusicSound.IsPlaying then
-                    local h = 4 + math.abs(math.sin(t * 7 + idx * 1.4)) * 9
-                    bar.Size = UDim2.fromOffset(2, h)
-                else
-                    bar.Size = UDim2.fromOffset(2, 4)
-                end
-            end
-
-            updateUIState()
-            task.wait(0.08)
-        end
-    end)
-
-    rebuildPlaylistUI()
-    loadAndPlay(1, false)
-end
-
 getgenv().Capri = getgenv().Capri or {
     CurrentTarget = nil,
     LockEnabled = false,
@@ -2082,6 +1055,27 @@ local JumpBtn = createCircleBtn("CapriJumpBtn", "JUMP", CapriDefaults.JumpBtnPos
 local V4Btn = createCircleBtn("CapriV4Btn", "Y", CapriDefaults.V4BtnPos, Color3.fromRGB(0, 255, 128), 16)
 local DashBtn = createCircleBtn("CapriDashBtn", "DASH", CapriDefaults.DashBtnPos, Color3.fromRGB(0, 200, 255), 10)
 
+local MacroBtn = Instance.new("TextButton")
+MacroBtn.Name = "CapriMacroBtn"
+MacroBtn.Parent = FloatGUI
+MacroBtn.Size = UDim2.new(0, 120, 0, 38)
+MacroBtn.Position = UDim2.new(unpack(CapriDefaults.MacroBtnPos))
+MacroBtn.BackgroundColor3 = Color3.fromRGB(28, 28, 34)
+MacroBtn.BackgroundTransparency = 0.2
+MacroBtn.Text = "MACRO: CHẠY"
+MacroBtn.TextColor3 = Color3.new(1, 1, 1)
+MacroBtn.Visible = false
+MacroBtn.Font = Enum.Font.GothamBold
+MacroBtn.TextSize = 11
+MacroBtn.ZIndex = 10
+Instance.new("UICorner", MacroBtn).CornerRadius = UDim.new(0, 10)
+do
+    local st = Instance.new("UIStroke")
+    st.Thickness = 2
+    st.Color = Color3.fromRGB(255, 95, 45)
+    st.Parent = MacroBtn
+end
+
 local ZoneDragButton = Instance.new("TextButton")
 ZoneDragButton.Name = "CapriZoneBtn"
 ZoneDragButton.Parent = FloatGUI
@@ -2105,6 +1099,7 @@ local function applySavedButtonPositions(data)
     if type(data.JumpBtnPos) == "table" then JumpBtn.Position = UDim2.new(unpack(data.JumpBtnPos)) end
     if type(data.V4BtnPos) == "table" then V4Btn.Position = UDim2.new(unpack(data.V4BtnPos)) end
     if type(data.DashBtnPos) == "table" then DashBtn.Position = UDim2.new(unpack(data.DashBtnPos)) end
+    if type(data.MacroBtnPos) == "table" then MacroBtn.Position = UDim2.new(unpack(data.MacroBtnPos)) end
     if type(data.ZoneBtnPos) == "table" then ZoneDragButton.Position = UDim2.new(unpack(data.ZoneBtnPos)) end
 end
 
@@ -2118,6 +1113,7 @@ local function CollectCapriConfig()
     payload.JumpBtnPos = { JumpBtn.Position.X.Scale, JumpBtn.Position.X.Offset, JumpBtn.Position.Y.Scale, JumpBtn.Position.Y.Offset }
     payload.V4BtnPos = { V4Btn.Position.X.Scale, V4Btn.Position.X.Offset, V4Btn.Position.Y.Scale, V4Btn.Position.Y.Offset }
     payload.DashBtnPos = { DashBtn.Position.X.Scale, DashBtn.Position.X.Offset, DashBtn.Position.Y.Scale, DashBtn.Position.Y.Offset }
+    payload.MacroBtnPos = { MacroBtn.Position.X.Scale, MacroBtn.Position.X.Offset, MacroBtn.Position.Y.Scale, MacroBtn.Position.Y.Offset }
     payload.ZoneBtnPos = { ZoneDragButton.Position.X.Scale, ZoneDragButton.Position.X.Offset, ZoneDragButton.Position.Y.Scale, ZoneDragButton.Position.Y.Offset }
     return payload
 end
@@ -2151,7 +1147,6 @@ local function LoadCapriConfig()
         _G.CapriLanguage = normalizeLanguage(_G.CapriLanguage)
         _G.CapriSoundVolume = math.clamp(tonumber(_G.CapriSoundVolume) or 100, 0, 200)
         _G.CapriHideText = (_G.CapriHideText == true)
-        _G.CapriMusicEnabled = (_G.CapriMusicEnabled == true)
         applySavedButtonPositions(decoded)
         ApplySoundVolumeToActive()
         applyHideTextState()
@@ -2182,6 +1177,7 @@ local function refreshFloatingVisibility()
     JumpBtn.Visible = _G.Jump_Active
     V4Btn.Visible = _G.V4_Active
     DashBtn.Visible = _G.SuperDash_Active
+    MacroBtn.Visible = _G.MacroButton_Active == true
     ZoneDragButton.Visible = _G.ShowZone and not is360Mode()
 end
 refreshFloatingVisibility()
@@ -2270,28 +1266,385 @@ UserInputService.InputChanged:Connect(function(input)
     end
 end)
 
-local function makeDraggable(gui)
-    local dragging, dragStart, startPos = false, nil, nil
+local function makeDraggable(gui, onClickNoDrag)
+    local dragging, dragInput, dragStart, startPos, moved = false, nil, nil, nil, false
     gui.InputBegan:Connect(function(i)
         if not _G.LockButtons and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then
             dragging = true
+            moved = false
             dragStart = i.Position
             startPos = gui.Position
+            i.Changed:Connect(function()
+                if i.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
         end
     end)
     gui.InputChanged:Connect(function(i)
-        if not _G.LockButtons and dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+        if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then
+            dragInput = i
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(i)
+        if not _G.LockButtons and i == dragInput and dragging then
             local delta = i.Position - dragStart
+            if delta.Magnitude > 6 then
+                moved = true
+            end
             gui.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
         end
     end)
     gui.InputEnded:Connect(function(i)
         if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
             dragging = false
+            if type(onClickNoDrag) == "function" and not moved then
+                onClickNoDrag()
+            end
         end
     end)
 end
 for _, b in ipairs({ CamBtn, AimBtn, JumpBtn, V4Btn, DashBtn }) do makeDraggable(b) end
+
+-- ==========================================
+-- HỆ THỐNG MACRO (CHẠY TUẦN TỰ TỪNG SKILL KEY)
+-- ==========================================
+local MacroStore = {
+    SavedMacros = {
+        ["MacDinh"] = {
+            {
+                Weapon = "Melee",
+                Key = "Z",
+                Hold = 0.1,
+                AimCamera = true,
+                JumpCount = 1,
+                Delay = 0.25,
+                Enabled = true,
+            },
+            {
+                Weapon = "Sword",
+                Key = "Z",
+                Hold = 0.1,
+                AimCamera = true,
+                JumpCount = 0,
+                Delay = 0.25,
+                Enabled = true,
+            },
+        },
+    },
+    SelectedMacro = "MacDinh",
+    DraftSteps = {},
+    Builder = {
+        Weapon = "Melee",
+        Key = "Z",
+        Hold = 0.1,
+        AimCamera = false,
+        JumpCount = 0,
+        Delay = 0.25,
+        MacroName = "Macro_Moi",
+    },
+    IsRunning = false,
+    RunToken = 0,
+}
+
+local MacroWeaponTipMap = {
+    Melee = "Melee",
+    Sword = "Sword",
+    Fruit = "Blox Fruit",
+    Gun = "Gun",
+}
+
+local MacroWeaponKeysMap = {
+    Melee = { "Z", "X", "C" },
+    Sword = { "Z", "X" },
+    Fruit = { "Z", "X", "C", "V", "F" },
+    Gun = { "Z", "X" },
+}
+
+local function SaveMacrosToDisk()
+    if typeof(writefile) ~= "function" then return false end
+    pcall(function()
+        writefile(MACRO_FILE, HttpService:JSONEncode({
+            SavedMacros = MacroStore.SavedMacros,
+            SelectedMacro = MacroStore.SelectedMacro,
+        }))
+    end)
+    return true
+end
+
+local function LoadMacrosFromDisk()
+    if typeof(isfile) ~= "function" or typeof(readfile) ~= "function" then return end
+    if not isfile(MACRO_FILE) then return end
+    local ok, raw = pcall(readfile, MACRO_FILE)
+    if not ok or type(raw) ~= "string" then return end
+    local ok2, decoded = pcall(HttpService.JSONDecode, HttpService, raw)
+    if ok2 and type(decoded) == "table" then
+        if type(decoded.SavedMacros) == "table" and next(decoded.SavedMacros) then
+            MacroStore.SavedMacros = decoded.SavedMacros
+        end
+        if type(decoded.SelectedMacro) == "string" and MacroStore.SavedMacros[decoded.SelectedMacro] then
+            MacroStore.SelectedMacro = decoded.SelectedMacro
+        end
+    end
+end
+
+LoadMacrosFromDisk()
+
+local function RefreshMacroButtonAppearance()
+    if not MacroBtn then return end
+    MacroBtn.Text = MacroStore.IsRunning and "MACRO: ĐANG CHẠY" or "MACRO: CHẠY"
+    MacroBtn.BackgroundColor3 = MacroStore.IsRunning
+        and Color3.fromRGB(190, 45, 45)
+        or Color3.fromRGB(28, 28, 34)
+end
+
+local function StopCapriMacro()
+    MacroStore.RunToken += 1
+    MacroStore.IsRunning = false
+    RefreshMacroButtonAppearance()
+end
+
+local function MacroGetHRP()
+    local c = LocalPlayer.Character
+    return c and c:FindFirstChild("HumanoidRootPart")
+end
+
+local function MacroGetHum()
+    local c = LocalPlayer.Character
+    return c and c:FindFirstChildOfClass("Humanoid")
+end
+
+local function MacroFindWeapon(weaponLabel)
+    local tip = MacroWeaponTipMap[weaponLabel] or weaponLabel
+    local function scan(container)
+        if not container then return nil end
+        for _, item in ipairs(container:GetChildren()) do
+            if item:IsA("Tool") and item.ToolTip == tip then
+                return item
+            end
+        end
+        return nil
+    end
+    return scan(LocalPlayer.Character) or scan(LocalPlayer:FindFirstChild("Backpack"))
+end
+
+local function MacroEquipAndWait(weaponLabel)
+    local hum = MacroGetHum()
+    if not hum or hum.Sit then return nil end
+    local tool = MacroFindWeapon(weaponLabel)
+    if not tool then return nil end
+    local char = LocalPlayer.Character
+    if tool.Parent ~= char then
+        pcall(function() hum:EquipTool(tool) end)
+        local deadline = tick() + 1.0
+        while tick() < deadline do
+            char = LocalPlayer.Character
+            if char and char:FindFirstChildOfClass("Tool") == tool then
+                break
+            end
+            task.wait(0.03)
+        end
+        task.wait(0.18)
+    else
+        task.wait(0.05)
+    end
+    char = LocalPlayer.Character
+    if char and char:FindFirstChildOfClass("Tool") == tool then
+        return tool
+    end
+    return nil
+end
+
+local function MacroFindClosestTargetPos()
+    local myHRP = MacroGetHRP()
+    if not myHRP then return nil end
+    local bestPos, bestDist = nil, math.huge
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character then
+            if getgenv().CapriIsValidPlayerTarget and not getgenv().CapriIsValidPlayerTarget(plr) then
+                continue
+            end
+            local hrp = plr.Character:FindFirstChild("HumanoidRootPart")
+            local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+            if hrp and hum and hum.Health > 0 then
+                local dist = (hrp.Position - myHRP.Position).Magnitude
+                if dist < bestDist then
+                    bestDist = dist
+                    bestPos = hrp.Position
+                end
+            end
+        end
+    end
+
+    if not bestPos then
+        local enemies = Workspace:FindFirstChild("Enemies")
+        if enemies then
+            for _, mob in ipairs(enemies:GetChildren()) do
+                local hrp = mob:FindFirstChild("HumanoidRootPart")
+                local hum = mob:FindFirstChildOfClass("Humanoid")
+                if hrp and hum and hum.Health > 0 then
+                    local dist = (hrp.Position - myHRP.Position).Magnitude
+                    if dist < bestDist then
+                        bestDist = dist
+                        bestPos = hrp.Position
+                    end
+                end
+            end
+        end
+    end
+
+    return bestPos
+end
+
+local function MacroAimCamera(duration)
+    local cam = Workspace.CurrentCamera
+    local myHRP = MacroGetHRP()
+    if not cam or not myHRP then return end
+    local targetPos = MacroFindClosestTargetPos()
+    if not targetPos then return end
+
+    local endTime = tick() + math.max(duration or 0.15, 0.08)
+    while tick() < endTime do
+        local curHRP = MacroGetHRP()
+        local curCam = Workspace.CurrentCamera
+        local livePos = MacroFindClosestTargetPos() or targetPos
+        if curHRP and curCam and livePos then
+            curCam.CFrame = CFrame.lookAt(curCam.CFrame.Position, livePos)
+        end
+        RunService.RenderStepped:Wait()
+    end
+end
+
+local function MacroPerformJumps(count)
+    local jumps = math.max(math.floor(tonumber(count) or 0), 0)
+    for _ = 1, jumps do
+        local hum = MacroGetHum()
+        if not hum or hum.Health <= 0 then break end
+        pcall(function()
+            hum.Jump = true
+            hum:ChangeState(Enum.HumanoidStateType.Jumping)
+        end)
+        task.wait(0.14)
+    end
+end
+
+local function MacroGetSkillBtnUI(tool, key)
+    local pg = LocalPlayer:FindFirstChild("PlayerGui")
+    local main = pg and pg:FindFirstChild("Main")
+    local skillsUI = main and main:FindFirstChild("Skills")
+    if not skillsUI then return nil end
+
+    local holder = tool and skillsUI:FindFirstChild(tool.Name)
+    if not holder and tool then
+        for _, child in ipairs(skillsUI:GetChildren()) do
+            if #child.Name >= 4 and (string.find(tool.Name, child.Name, 1, true) or string.find(child.Name, tool.Name, 1, true)) then
+                holder = child
+                break
+            end
+        end
+    end
+    if not holder then return nil end
+    local frame = holder:FindFirstChild(string.upper(tostring(key)))
+    if not frame then return nil end
+    if frame:IsA("GuiButton") then return frame end
+    return frame:FindFirstChildWhichIsA("GuiButton", true)
+end
+
+local function MacroFireGuiBtn(btn, isDown)
+    if not btn then return end
+    if typeof(firesignal) == "function" then
+        if isDown then
+            pcall(firesignal, btn.MouseButton1Down)
+            pcall(firesignal, btn.InputBegan)
+        else
+            pcall(firesignal, btn.MouseButton1Up)
+            pcall(firesignal, btn.MouseButton1Click)
+            pcall(firesignal, btn.Activated)
+        end
+    end
+end
+
+local function MacroHoldKey(tool, key, holdTime)
+    local keyStr = string.upper(tostring(key or "Z"))
+    local code = Enum.KeyCode[keyStr]
+    if not code then return false end
+    local hold = math.clamp(tonumber(holdTime) or 0.1, 0.08, 3)
+    local uiBtn = MacroGetSkillBtnUI(tool, keyStr)
+
+    if getgenv().CapriMarkCombat then getgenv().CapriMarkCombat() end
+    VirtualInputManager:SendKeyEvent(true, code, false, game)
+    MacroFireGuiBtn(uiBtn, true)
+    task.wait(hold)
+    VirtualInputManager:SendKeyEvent(false, code, false, game)
+    MacroFireGuiBtn(uiBtn, false)
+    task.wait(0.08)
+    return true
+end
+
+local function ExecuteMacroStepSequential(step)
+    if not step or step.Enabled == false then return end
+    local tool = MacroEquipAndWait(step.Weapon)
+    if not tool then return end
+
+    if tonumber(step.JumpCount) and tonumber(step.JumpCount) > 0 then
+        MacroPerformJumps(step.JumpCount)
+    end
+
+    if step.AimCamera then
+        task.spawn(function()
+            MacroAimCamera((tonumber(step.Hold) or 0.1) + 0.15)
+        end)
+    end
+
+    MacroHoldKey(tool, step.Key, step.Hold)
+
+    local delaySec = math.max(tonumber(step.Delay) or 0, 0)
+    if delaySec > 0 then
+        task.wait(delaySec)
+    end
+end
+
+local function ToggleCapriMacro()
+    if MacroStore.IsRunning then
+        StopCapriMacro()
+        pcall(function()
+            WindUI:Notify({ Title = "Capri Macro", Content = "Đã dừng Macro", Duration = 2 })
+        end)
+        return
+    end
+
+    local steps = MacroStore.SavedMacros[MacroStore.SelectedMacro]
+    if type(steps) ~= "table" or #steps == 0 then
+        pcall(function()
+            WindUI:Notify({ Title = "Capri Macro", Content = "Macro chưa có Skill Key nào để chạy!", Duration = 2.5 })
+        end)
+        return
+    end
+
+    MacroStore.RunToken += 1
+    local token = MacroStore.RunToken
+    MacroStore.IsRunning = true
+    RefreshMacroButtonAppearance()
+
+    task.spawn(function()
+        for _, step in ipairs(steps) do
+            if not MacroStore.IsRunning or MacroStore.RunToken ~= token then
+                break
+            end
+            ExecuteMacroStepSequential(step)
+            if not MacroStore.IsRunning or MacroStore.RunToken ~= token then
+                break
+            end
+        end
+        if MacroStore.RunToken == token then
+            MacroStore.IsRunning = false
+            RefreshMacroButtonAppearance()
+        end
+    end)
+end
+
+makeDraggable(MacroBtn, ToggleCapriMacro)
 
 -- Khởi tạo Window WindUI độc lập
 local themes = WindUI:GetThemes()
@@ -2378,6 +1731,7 @@ local tabTitleKeys = {
     Teleport = "TabTeleport",
     Misc = "TabMisc",
     Server = "TabServer",
+    Macro = "TabMacro",
     Utility = "TabUtility",
     Settings = "TabSettings",
 }
@@ -2394,6 +1748,7 @@ local Tabs = {
     Teleport = Window:Tab({ Title = tr("TabTeleport") }),
     Misc = Window:Tab({ Title = tr("TabMisc") }),
     Server = Window:Tab({ Title = tr("TabServer") }),
+    Macro = Window:Tab({ Title = tr("TabMacro") }),
     Utility = Window:Tab({ Title = tr("TabUtility") }),
     Settings = Window:Tab({ Title = tr("TabSettings") }),
 }
@@ -2747,30 +2102,6 @@ do
         descKey = "HideTextDesc",
     })
 
-    uiControls.CapriMusicEnabled = Tabs.Home:Toggle({
-        Title = tr("MusicTitle"),
-        Desc = tr("MusicDesc"),
-        Value = _G.CapriMusicEnabled == true,
-        Callback = Bind("CapriMusicEnabled", function(v)
-            local enabled = (v == true)
-            _G.CapriMusicEnabled = enabled
-            if enabled then
-                StartCapriMusic()
-            else
-                StopCapriMusic()
-            end
-        end),
-    })
-    registerTranslatable({
-        ctrl = uiControls.CapriMusicEnabled,
-        titleKey = "MusicTitle",
-        descKey = "MusicDesc",
-    })
-
-    if _G.CapriMusicEnabled == true then
-        StartCapriMusic()
-    end
-
     -- Phần hiển thị ảnh avatar, Display Name và Username nằm ở cuối tab "home"
     Tabs.Home:Divider()
 
@@ -2932,6 +2263,12 @@ do
         if gp then return end
         if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
             markCombatActivity()
+        end
+        if inp.UserInputType == Enum.UserInputType.Keyboard then
+            local mk = tostring(_G.MacroHotkey or ""):upper()
+            if mk ~= "" and Enum.KeyCode[mk] and inp.KeyCode == Enum.KeyCode[mk] then
+                ToggleCapriMacro()
+            end
         end
     end)
     getgenv().CapriMarkCombat = markCombatActivity
@@ -3724,11 +3061,34 @@ uiControls.Aim_Active = Tabs.Utility:Toggle({
 })
 registerTranslatable({ ctrl = uiControls.Aim_Active, titleKey = "AimActive" })
 
+uiControls.MacroButton_Active = Tabs.Utility:Toggle({
+    Title = tr("MacroButtonActive"),
+    Value = _G.MacroButton_Active == true,
+    Callback = Bind("MacroButton_Active", function(v)
+        local show = (v == true)
+        MacroBtn.Visible = show
+        if not show then
+            StopCapriMacro()
+        end
+    end),
+})
+registerTranslatable({ ctrl = uiControls.MacroButton_Active, titleKey = "MacroButtonActive" })
+
+local macroHotkeyCtrl = Tabs.Utility:Keybind({
+    Title = tr("MacroHotkeyTitle"),
+    Desc = tr("MacroHotkeyDesc"),
+    Value = _G.MacroHotkey or "V",
+    Callback = function(v)
+        _G.MacroHotkey = tostring(v or "V"):upper()
+        SaveCapriConfig()
+    end,
+})
+registerTranslatable({ ctrl = macroHotkeyCtrl, titleKey = "MacroHotkeyTitle", descKey = "MacroHotkeyDesc" })
+
 local saveUtilityBtn = Tabs.Utility:Button({
     Title = tr("SaveSettingsBtn"),
     Callback = function()
         SaveCapriConfig()
-        SaveCapriMusicPlaylist()
         notifyCapri("Capri Hub", tr("SavedSettingsDesc"), 2)
     end,
 })
@@ -3738,6 +3098,349 @@ if is360Mode() then
     applyAimbotMode("360°")
 else
     applyAimbotMode("Zone")
+end
+
+-- ==========================================
+-- TAB MARCO (1 THANH DỒN SKILL KEY & XÓA TỪNG CÁI)
+-- ==========================================
+do
+    Tabs.Macro:Section({ Title = "Quản lý Macro" })
+
+    local function GetSavedMacroNames()
+        local names = {}
+        for name in pairs(MacroStore.SavedMacros) do
+            table.insert(names, name)
+        end
+        table.sort(names)
+        if #names == 0 then
+            table.insert(names, "MacDinh")
+        end
+        return names
+    end
+
+    local SelectedIndexToRemove = 1
+    local SkillListParagraph = nil
+    local RemoveSkillDropdown = nil
+
+    local function FormatSkillBarSummary()
+        if #MacroStore.DraftSteps == 0 then
+            return "Chưa có Skill Key nào trong thanh. Hãy cấu hình ở dưới và bấm [Tạo Skill Key]."
+        end
+        local lines = {}
+        for i, s in ipairs(MacroStore.DraftSteps) do
+            local status = (s.Enabled == false) and "OFF" or "ON"
+            local aimTxt = s.AimCamera and "Aim:ON" or "Aim:OFF"
+            table.insert(lines, string.format(
+                "#%d | %s \"%s\" | Hold %.1fs | %s | Nhảy %d | Trễ %.2fs [%s]",
+                i,
+                tostring(s.Weapon),
+                tostring(s.Key),
+                tonumber(s.Hold) or 0.1,
+                aimTxt,
+                tonumber(s.JumpCount) or 0,
+                tonumber(s.Delay) or 0,
+                status
+            ))
+        end
+        return table.concat(lines, "\n")
+    end
+
+    local function GetSkillChoicesForRemove()
+        if #MacroStore.DraftSteps == 0 then
+            return { "Trống" }
+        end
+        local items = {}
+        for i, s in ipairs(MacroStore.DraftSteps) do
+            table.insert(items, string.format("#%d - %s \"%s\"", i, tostring(s.Weapon), tostring(s.Key)))
+        end
+        return items
+    end
+
+    local function RefreshSkillBarUI()
+        if SkillListParagraph and type(SkillListParagraph.SetDesc) == "function" then
+            pcall(function()
+                SkillListParagraph:SetDesc(FormatSkillBarSummary())
+            end)
+        elseif SkillListParagraph and type(SkillListParagraph.Set) == "function" then
+            pcall(function()
+                SkillListParagraph:Set({
+                    Title = "Danh sách Skill Key (" .. tostring(#MacroStore.DraftSteps) .. ")",
+                    Desc = FormatSkillBarSummary(),
+                })
+            end)
+        end
+
+        if #MacroStore.DraftSteps > 0 then
+            SelectedIndexToRemove = math.clamp(SelectedIndexToRemove, 1, #MacroStore.DraftSteps)
+        else
+            SelectedIndexToRemove = 1
+        end
+
+        local choices = GetSkillChoicesForRemove()
+        local chosenLabel = choices[SelectedIndexToRemove] or choices[1]
+        if RemoveSkillDropdown then
+            if type(RemoveSkillDropdown.Refresh) == "function" then
+                pcall(function()
+                    RemoveSkillDropdown:Refresh(choices, true)
+                    if type(RemoveSkillDropdown.Select) == "function" then
+                        RemoveSkillDropdown:Select(chosenLabel)
+                    end
+                end)
+            elseif type(RemoveSkillDropdown.Set) == "function" then
+                pcall(function()
+                    RemoveSkillDropdown:Set(chosenLabel)
+                end)
+            end
+        end
+    end
+
+    if type(MacroStore.SavedMacros[MacroStore.SelectedMacro]) == "table" then
+        for _, s in ipairs(MacroStore.SavedMacros[MacroStore.SelectedMacro]) do
+            table.insert(MacroStore.DraftSteps, {
+                Weapon = s.Weapon,
+                Key = s.Key,
+                Hold = s.Hold,
+                AimCamera = s.AimCamera,
+                JumpCount = s.JumpCount,
+                Delay = s.Delay,
+                Enabled = s.Enabled ~= false,
+            })
+        end
+    end
+
+    local SelectMacroDropdown = Tabs.Macro:Dropdown({
+        Title = "Chọn Macro",
+        Desc = "Chọn Macro đã lưu sẽ chạy khi bấm nút Macro hoặc phím tắt",
+        Values = GetSavedMacroNames(),
+        Multi = false,
+        Value = MacroStore.SelectedMacro,
+        Callback = function(val)
+            if type(val) == "string" and val ~= "" then
+                MacroStore.SelectedMacro = val
+                MacroStore.DraftSteps = {}
+                if type(MacroStore.SavedMacros[val]) == "table" then
+                    for _, s in ipairs(MacroStore.SavedMacros[val]) do
+                        table.insert(MacroStore.DraftSteps, {
+                            Weapon = s.Weapon,
+                            Key = s.Key,
+                            Hold = s.Hold,
+                            AimCamera = s.AimCamera,
+                            JumpCount = s.JumpCount,
+                            Delay = s.Delay,
+                            Enabled = s.Enabled ~= false,
+                        })
+                    end
+                end
+                SelectedIndexToRemove = 1
+                RefreshSkillBarUI()
+                SaveMacrosToDisk()
+            end
+        end,
+    })
+
+    Tabs.Macro:Input({
+        Title = "Tên Macro để lưu",
+        Desc = "Nhập tên Macro mới hoặc tên Macro hiện có để ghi đè",
+        Value = MacroStore.Builder.MacroName,
+        Placeholder = "Ví dụ: Combo_Godhuman",
+        Callback = function(text)
+            if type(text) == "string" and text:gsub("%s+", "") ~= "" then
+                MacroStore.Builder.MacroName = text:gsub("^%s+", ""):gsub("%s+$", "")
+            end
+        end,
+    })
+
+    Tabs.Macro:Button({
+        Title = "Lưu Macro",
+        Desc = "Lưu danh sách Skill Key hiện tại vào Macro",
+        Callback = function()
+            local name = MacroStore.Builder.MacroName
+            if not name or name == "" then
+                name = "MacDinh"
+            end
+
+            if #MacroStore.DraftSteps == 0 then
+                notifyCapri("Capri Macro", "Chưa có Skill Key nào trong danh sách để lưu!", 2.5)
+                return
+            end
+
+            local copyList = {}
+            for _, step in ipairs(MacroStore.DraftSteps) do
+                table.insert(copyList, {
+                    Weapon = step.Weapon,
+                    Key = step.Key,
+                    Hold = step.Hold,
+                    AimCamera = step.AimCamera,
+                    JumpCount = step.JumpCount,
+                    Delay = step.Delay,
+                    Enabled = step.Enabled ~= false,
+                })
+            end
+
+            MacroStore.SavedMacros[name] = copyList
+            MacroStore.SelectedMacro = name
+            SaveMacrosToDisk()
+
+            if SelectMacroDropdown and type(SelectMacroDropdown.Refresh) == "function" then
+                pcall(function()
+                    SelectMacroDropdown:Refresh(GetSavedMacroNames(), true)
+                    if type(SelectMacroDropdown.Select) == "function" then
+                        SelectMacroDropdown:Select(name)
+                    end
+                end)
+            end
+
+            notifyCapri("Capri Macro", "Đã lưu Macro '" .. name .. "' (" .. tostring(#copyList) .. " chiêu)", 2.5)
+        end,
+    })
+
+    Tabs.Macro:Section({ Title = "Thanh Skill Key (Xóa từng chiêu)" })
+
+    SkillListParagraph = Tabs.Macro:Paragraph({
+        Title = "Danh sách Skill Key",
+        Desc = FormatSkillBarSummary(),
+    })
+
+    RemoveSkillDropdown = Tabs.Macro:Dropdown({
+        Title = "Chọn Skill Key cần xóa",
+        Desc = "Chọn đúng từng Skill Key muốn gỡ khỏi thanh",
+        Values = GetSkillChoicesForRemove(),
+        Multi = false,
+        Value = GetSkillChoicesForRemove()[1],
+        Callback = function(val)
+            if type(val) == "string" then
+                local idxStr = val:match("^#(%d+)")
+                local idx = tonumber(idxStr)
+                if idx and MacroStore.DraftSteps[idx] then
+                    SelectedIndexToRemove = idx
+                end
+            end
+        end,
+    })
+
+    Tabs.Macro:Button({
+        Title = "Xóa Skill Key đã chọn",
+        Desc = "Chỉ xóa đúng Skill Key đang chọn, giữ nguyên các Skill Key khác",
+        Callback = function()
+            if #MacroStore.DraftSteps == 0 then
+                notifyCapri("Capri Macro", "Không có Skill Key nào để xóa!", 2)
+                return
+            end
+
+            local idx = math.clamp(SelectedIndexToRemove, 1, #MacroStore.DraftSteps)
+            local removed = table.remove(MacroStore.DraftSteps, idx)
+            RefreshSkillBarUI()
+
+            if removed then
+                notifyCapri("Capri Macro", string.format("Đã xóa #%d (%s \"%s\")", idx, tostring(removed.Weapon), tostring(removed.Key)), 2)
+            end
+        end,
+    })
+
+    Tabs.Macro:Section({ Title = "Tạo Skill Key" })
+
+    Tabs.Macro:Dropdown({
+        Title = "Chọn vũ khí",
+        Desc = "Chọn Melee, Fruit, Sword hoặc Gun",
+        Values = { "Melee", "Fruit", "Sword", "Gun" },
+        Multi = false,
+        Value = MacroStore.Builder.Weapon,
+        Callback = function(val)
+            if type(val) == "string" then
+                MacroStore.Builder.Weapon = val
+                local validKeys = MacroWeaponKeysMap[val] or { "Z", "X", "C" }
+                if not table.find(validKeys, MacroStore.Builder.Key) then
+                    MacroStore.Builder.Key = validKeys[1]
+                end
+            end
+        end,
+    })
+
+    Tabs.Macro:Dropdown({
+        Title = "Chọn phím Skill Key",
+        Desc = "Phím kỹ năng của vũ khí đã chọn",
+        Values = { "Z", "X", "C", "V", "F" },
+        Multi = false,
+        Value = MacroStore.Builder.Key,
+        Callback = function(val)
+            if type(val) == "string" then
+                MacroStore.Builder.Key = val
+            end
+        end,
+    })
+
+    Tabs.Macro:Slider({
+        Title = "Thời gian hold (giây)",
+        Desc = "Thời gian giữ phím khi dùng skill key",
+        Value = { Min = 0.1, Max = 1.5, Default = MacroStore.Builder.Hold },
+        Step = 0.1,
+        IsTextbox = true,
+        Callback = function(val)
+            MacroStore.Builder.Hold = math.clamp(math.floor((tonumber(val) or 0.1) * 10 + 0.5) / 10, 0.1, 1.5)
+        end,
+    })
+
+    Tabs.Macro:Toggle({
+        Title = "Aim camera",
+        Desc = "Khi bật lên, dùng đến chiêu đó sẽ tự aim camera vào mục tiêu",
+        Value = MacroStore.Builder.AimCamera,
+        Callback = function(state)
+            MacroStore.Builder.AimCamera = state == true
+        end,
+    })
+
+    Tabs.Macro:Slider({
+        Title = "Số lần nhảy",
+        Desc = "Số lần tự nhảy lên khi sử dụng skill đó",
+        Value = { Min = 0, Max = 10, Default = MacroStore.Builder.JumpCount },
+        Step = 1,
+        IsTextbox = true,
+        Callback = function(val)
+            MacroStore.Builder.JumpCount = math.clamp(math.floor(tonumber(val) or 0), 0, 10)
+        end,
+    })
+
+    Tabs.Macro:Slider({
+        Title = "Độ trễ dùng chiêu (giây)",
+        Desc = "Thời gian chờ sau khi dùng xong skill này trước khi đổi sang skill kế tiếp",
+        Value = { Min = 0, Max = 3, Default = MacroStore.Builder.Delay },
+        Step = 0.05,
+        IsTextbox = true,
+        Callback = function(val)
+            MacroStore.Builder.Delay = math.clamp(math.floor((tonumber(val) or 0) * 100 + 0.5) / 100, 0, 3)
+        end,
+    })
+
+    Tabs.Macro:Button({
+        Title = "Tạo Skill Key",
+        Desc = "Dồn Skill Key vào thanh danh sách hiện tại (chạy tuần tự từng chiêu)",
+        Callback = function()
+            local step = {
+                Weapon = MacroStore.Builder.Weapon,
+                Key = MacroStore.Builder.Key,
+                Hold = MacroStore.Builder.Hold,
+                AimCamera = MacroStore.Builder.AimCamera,
+                JumpCount = MacroStore.Builder.JumpCount,
+                Delay = MacroStore.Builder.Delay,
+                Enabled = true,
+            }
+            table.insert(MacroStore.DraftSteps, step)
+            SelectedIndexToRemove = #MacroStore.DraftSteps
+            RefreshSkillBarUI()
+
+            notifyCapri("Capri Macro", string.format(
+                "Đã thêm #%d: %s \"%s\" (Hold %.1fs, Nhảy %d, Trễ %.2fs)",
+                #MacroStore.DraftSteps,
+                step.Weapon,
+                step.Key,
+                step.Hold,
+                step.JumpCount,
+                step.Delay
+            ), 2.5)
+        end,
+    })
+
+    RefreshSkillBarUI()
 end
 
 -- ==========================================
@@ -4543,7 +4246,6 @@ do
         Title = tr("SaveConfigBtn"),
         Callback = function()
             SaveCapriConfig()
-            SaveCapriMusicPlaylist()
             notifyCapri("Capri Hub", tr("ConfigSavedDesc"), 2)
         end,
     })
@@ -4553,12 +4255,6 @@ do
         Title = tr("ReloadConfigBtn"),
         Callback = function()
             LoadCapriConfig()
-            LoadCapriMusicPlaylist()
-            if _G.CapriMusicEnabled == true then
-                StartCapriMusic()
-            else
-                StopCapriMusic()
-            end
             refreshFloatingVisibility()
             applyAllTranslations()
             notifyCapri("Capri Hub", tr("ConfigReloadedDesc"), 2)
